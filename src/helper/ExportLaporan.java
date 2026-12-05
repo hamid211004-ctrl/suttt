@@ -16,6 +16,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import models.modelLaporan;
+import models.modelPembayaranKas;
 import net.sf.jasperreports.engine.JRParameter;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
@@ -34,7 +35,73 @@ import net.sf.jasperreports.export.SimpleXlsxReportConfiguration;
  */
 public class ExportLaporan {
 
-    // 1) Menyiapkan laporan (data + parameter). Return null kalau data kosong.
+    // Compile file .jrxml lalu isi dengan parameter dan data
+    private static JasperPrint isiLaporan(String lokasiJrxml,
+            Map<String, Object> parameter, List<?> data) throws Exception {
+        try (InputStream in = ExportLaporan.class.getResourceAsStream(lokasiJrxml)) {
+            if (in == null) {
+                throw new Exception("File template tidak ditemukan: " + lokasiJrxml);
+            }
+            JasperReport report = JasperCompileManager.compileReport(in);
+            return JasperFillManager.fillReport(report, parameter,
+                    new JRBeanCollectionDataSource(data));
+        }
+    }
+
+    // Dialog "Simpan sebagai"
+    private static File pilihFile(Component parent, String ext,
+            String deskripsi, String namaDefault) {
+        JFileChooser fc = new JFileChooser();
+        fc.setFileFilter(new FileNameExtensionFilter(deskripsi, ext));
+        fc.setSelectedFile(new File(namaDefault + "." + ext));
+        if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        File f = fc.getSelectedFile();
+        if (!f.getName().toLowerCase().endsWith("." + ext)) {
+            f = new File(f.getParentFile(), f.getName() + "." + ext);
+        }
+        if (f.exists() && JOptionPane.showConfirmDialog(parent,
+                "File sudah ada. Timpa?", "Konfirmasi",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return null;
+        }
+        return f;
+    }
+
+    private static void simpanPdf(Component parent, JasperPrint print,
+            String namaDefault) throws Exception {
+        File f = pilihFile(parent, "pdf", "File PDF (*.pdf)", namaDefault);
+        if (f == null) {
+            return;
+        }
+        JasperExportManager.exportReportToPdfFile(print, f.getAbsolutePath());
+        JOptionPane.showMessageDialog(parent, "PDF berhasil disimpan:\n" + f);
+    }
+
+    private static void simpanExcel(Component parent, JasperPrint print,
+            String namaDefault) throws Exception {
+        File f = pilihFile(parent, "xlsx", "File Excel (*.xlsx)", namaDefault);
+        if (f == null) {
+            return;
+        }
+        JRXlsxExporter ex = new JRXlsxExporter();
+        ex.setExporterInput(new SimpleExporterInput(print));
+        ex.setExporterOutput(new SimpleOutputStreamExporterOutput(f));
+        SimpleXlsxReportConfiguration cfg = new SimpleXlsxReportConfiguration();
+        cfg.setOnePagePerSheet(false);
+        cfg.setDetectCellType(true);
+        cfg.setRemoveEmptySpaceBetweenRows(true);
+        cfg.setWhitePageBackground(false);
+        ex.setConfiguration(cfg);
+        ex.exportReport();
+        JOptionPane.showMessageDialog(parent, "Excel berhasil disimpan:\n" + f);
+    }
+
+    // =====================================================
+    // LAPORAN TRANSAKSI (pemasukan, kas, pengeluaran)
+    // =====================================================
+    // dari/sampai null = tanpa filter tanggal (cetak keseluruhan)
     private static JasperPrint siapkan(java.sql.Date dari, java.sql.Date sampai,
             String jenis, String namaBendahara) throws Exception {
 
@@ -53,7 +120,8 @@ public class ExportLaporan {
         if (data.isEmpty()) {
             return null;
         }
-        m.loadPeriode(dari, sampai, jenis);   // isi ringkasan periode
+        // CATATAN: jangan panggil m.loadPeriode(...) lagi di sini. Kalau tanggal
+        // kosong, ia akan menimpa hasil loadSemua() dengan nilai yang salah.
 
         Locale id = new Locale("id", "ID");
         SimpleDateFormat fmt = new SimpleDateFormat("dd MMMM yyyy", id);
@@ -69,35 +137,9 @@ public class ExportLaporan {
         p.put("P_BENDAHARA", namaBendahara);
         p.put(JRParameter.REPORT_LOCALE, id);   // angka jadi 10.000
 
-        try (InputStream in = ExportLaporan.class
-                .getResourceAsStream("/laporan/laporanSikas.jrxml")) {
-            JasperReport report = JasperCompileManager.compileReport(in);
-            return JasperFillManager.fillReport(report, p,
-                    new JRBeanCollectionDataSource(data));
-        }
+        return isiLaporan("/laporan/laporanSikas.jrxml", p, data);
     }
 
-    // 2) Dialog "Simpan sebagai"
-    private static File pilihFile(Component parent, String ext, String deskripsi) {
-        JFileChooser fc = new JFileChooser();
-        fc.setFileFilter(new FileNameExtensionFilter(deskripsi, ext));
-        fc.setSelectedFile(new File("laporan_kas." + ext));
-        if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
-            return null;
-        }
-        File f = fc.getSelectedFile();
-        if (!f.getName().toLowerCase().endsWith("." + ext)) {
-            f = new File(f.getParentFile(), f.getName() + "." + ext);
-        }
-        if (f.exists() && JOptionPane.showConfirmDialog(parent,
-                "File sudah ada. Timpa?", "Konfirmasi",
-                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-            return null;
-        }
-        return f;
-    }
-
-    // 3) Export PDF
     public static void exportPdf(Component parent, java.sql.Date dari,
             java.sql.Date sampai, String jenis, String bendahara) {
         try {
@@ -106,19 +148,13 @@ public class ExportLaporan {
                 JOptionPane.showMessageDialog(parent, "Tidak ada data pada filter ini.");
                 return;
             }
-            File f = pilihFile(parent, "pdf", "File PDF (*.pdf)");
-            if (f == null) {
-                return;
-            }
-            JasperExportManager.exportReportToPdfFile(print, f.getAbsolutePath());
-            JOptionPane.showMessageDialog(parent, "PDF berhasil disimpan:\n" + f);
+            simpanPdf(parent, print, "laporan_kas");
         } catch (Exception e) {
             e.printStackTrace();
             JOptionPane.showMessageDialog(parent, "Gagal export PDF: " + e.getMessage());
         }
     }
 
-    // 4) Export Excel
     public static void exportExcel(Component parent, java.sql.Date dari,
             java.sql.Date sampai, String jenis, String bendahara) {
         try {
@@ -127,22 +163,58 @@ public class ExportLaporan {
                 JOptionPane.showMessageDialog(parent, "Tidak ada data pada filter ini.");
                 return;
             }
-            File f = pilihFile(parent, "xlsx", "File Excel (*.xlsx)");
-            if (f == null) {
+            simpanExcel(parent, print, "laporan_kas");
+        } catch (Exception e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(parent, "Gagal export Excel: " + e.getMessage());
+        }
+    }
+
+    // =====================================================
+    // LAPORAN TUNGGAKAN (akumulasi semua bulan, per mahasiswa)
+    // =====================================================
+    private static JasperPrint siapkanTunggakan(int bulan, int tahun, String namaBendahara) throws Exception {
+        modelPembayaranKas kas = new modelPembayaranKas();
+        List<modelPembayaranKas> data = kas.getDaftarTunggakanPeriode(bulan, tahun);
+        if (data.isEmpty()) {
+            return null;
+        }
+
+        Locale id = new Locale("id", "ID");
+        String tgl = new SimpleDateFormat("dd MMMM yyyy", id).format(new java.util.Date());
+
+        Map<String, Object> p = new HashMap<>();
+        p.put("P_PERIODE", "Seluruh bulan yang tercatat, per " + tgl);
+        p.put("P_TARIF", kas.getTarifKas());
+        p.put("P_TGL_CETAK", tgl);
+        p.put("P_BENDAHARA", namaBendahara);
+        p.put(JRParameter.REPORT_LOCALE, id);
+
+        return isiLaporan("/laporan/laporanTunggakan.jrxml", p, data);
+    }
+
+    public static void exportTunggakanPdf(Component parent, int bulan, int tahun, String bendahara) {
+        try {
+            JasperPrint print = siapkanTunggakan(bulan, tahun, bendahara);
+            if (print == null) {
+                JOptionPane.showMessageDialog(parent, "Tidak ada tunggakan pada periode ini.");
                 return;
             }
+            simpanPdf(parent, print, "tunggakan_kas");
+        } catch (Exception e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(parent, "Gagal export PDF: " + e.getMessage());
+        }
+    }
 
-            JRXlsxExporter ex = new JRXlsxExporter();
-            ex.setExporterInput(new SimpleExporterInput(print));
-            ex.setExporterOutput(new SimpleOutputStreamExporterOutput(f));
-            SimpleXlsxReportConfiguration cfg = new SimpleXlsxReportConfiguration();
-            cfg.setOnePagePerSheet(false);
-            cfg.setDetectCellType(true);
-            cfg.setRemoveEmptySpaceBetweenRows(true);
-            cfg.setWhitePageBackground(false);
-            ex.setConfiguration(cfg);
-            ex.exportReport();
-            JOptionPane.showMessageDialog(parent, "Excel berhasil disimpan:\n" + f);
+    public static void exportTunggakanExcel(Component parent, int bulan, int tahun, String bendahara) {
+        try {
+            JasperPrint print = siapkanTunggakan(bulan, tahun, bendahara);
+            if (print == null) {
+                JOptionPane.showMessageDialog(parent, "Tidak ada tunggakan.");
+                return;
+            }
+            simpanExcel(parent, print, "tunggakan_kas");
         } catch (Exception e) {
             e.printStackTrace();
             JOptionPane.showMessageDialog(parent, "Gagal export Excel: " + e.getMessage());

@@ -552,6 +552,7 @@ public class PanelKas extends javax.swing.JPanel {
         btnCetak.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         btnCetak.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icon/HumbleiconsPrint (1).png"))); // NOI18N
         btnCetak.setText("Cetak Daftar Tunggakan");
+        btnCetak.addActionListener(this::btnCetakActionPerformed);
 
         javax.swing.GroupLayout jPanel17Layout = new javax.swing.GroupLayout(jPanel17);
         jPanel17.setLayout(jPanel17Layout);
@@ -806,6 +807,17 @@ public class PanelKas extends javax.swing.JPanel {
 
         tJumlahBayar.setText(String.valueOf(kekurangan));
     }//GEN-LAST:event_cMahasiswaActionPerformed
+
+    private void btnCetakActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCetakActionPerformed
+        // TODO add your handling code here:
+        int pilih = JOptionPane.showConfirmDialog(this,
+                "Cetak daftar tunggakan periode ini?",
+                "Konfirmasi", JOptionPane.YES_NO_OPTION);
+
+        if (pilih == JOptionPane.YES_OPTION) {
+            helper.ExportLaporan.exportTunggakanPdf(this, bulan(), tahun(), Session.namaPengguna);
+        }
+    }//GEN-LAST:event_btnCetakActionPerformed
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

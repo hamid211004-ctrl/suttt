@@ -847,6 +847,9 @@
                     </Property>
                     <Property name="text" type="java.lang.String" value="Cetak Daftar Tunggakan"/>
                   </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnCetakActionPerformed"/>
+                  </Events>
                 </Component>
               </SubComponents>
             </Container>

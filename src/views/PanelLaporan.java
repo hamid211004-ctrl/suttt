@@ -106,9 +106,9 @@ public class PanelLaporan extends javax.swing.JPanel {
         }
 
         if (pdf) {
-            helper.ExportLaporan.exportPdf(this, dari, sampai, jenis, "Rohman");
+            helper.ExportLaporan.exportPdf(this, dari, sampai, jenis, Session.namaPengguna);
         } else {
-            helper.ExportLaporan.exportExcel(this, dari, sampai, jenis, "Rohman");
+            helper.ExportLaporan.exportExcel(this, dari, sampai, jenis, Session.namaPengguna);
         }
     }
 

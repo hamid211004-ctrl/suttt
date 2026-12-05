@@ -320,6 +320,10 @@ public class modelPembayaranKas {
         return tunggakan;
     }
 
+    public void setTunggakan(int tunggakan) {
+        this.tunggakan = tunggakan;
+    }
+
     public void loadRingkasan(int bulan, int tahun) {
         try (Connection conn = koneksi.getConnection(); CallableStatement cs = conn.prepareCall("{CALL sp_ringkasan_kas(?, ?)}")) {
 
@@ -338,6 +342,30 @@ public class modelPembayaranKas {
         } catch (SQLException e) {
             System.out.println("Gagal memuat ringkasan: " + e.getMessage());
         }
+    }
+
+    public List<modelPembayaranKas> getDaftarTunggakanPeriode(int bulan, int tahun) {
+        List<modelPembayaranKas> daftar = new ArrayList<>();
+
+        try (Connection conn = koneksi.getConnection(); CallableStatement cs = conn.prepareCall("{CALL sp_daftar_tunggakan_periode(?, ?)}")) {
+
+            cs.setInt(1, bulan);
+            cs.setInt(2, tahun);
+
+            try (ResultSet rs = cs.executeQuery()) {
+                while (rs.next()) {
+                    modelPembayaranKas t = new modelPembayaranKas();
+                    t.setNim(rs.getString("nim"));
+                    t.setNamaMahasiswa(rs.getString("nama"));
+                    t.setJumlahBayar(rs.getInt("terbayar"));
+                    t.setTunggakan(rs.getInt("tunggakan"));
+                    daftar.add(t);
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Gagal memuat tunggakan periode: " + e.getMessage());
+        }
+        return daftar;
     }
 
 }
