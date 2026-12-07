@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import java.time.LocalDate;
 import java.util.Calendar;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.table.TableModel;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
@@ -66,6 +67,9 @@ public class PanelKas extends javax.swing.JPanel {
         tabel.addColumn("Status");
         tabel.addColumn("Nama Pengguna");
 
+        int bulan = tPeriode.getMonthChooser().getMonth() + 1;
+        int tahun = tPeriode.getYearChooser().getYear();
+        
         modelPembayaranKas kas = new modelPembayaranKas();
         List<modelPembayaranKas> daftar = kas.tampilsemua(bulan(), tahun());
 
@@ -94,32 +98,12 @@ public class PanelKas extends javax.swing.JPanel {
     }
 
     private void loadComboMahasiswa() {
-        cMahasiswa.removeAllItems();
-
-        modelPembayaranKas model = new modelPembayaranKas();
-
-        List<modelMahasiswa> daftar
-                = model.getMahasiswaBelumBayar(bulan(), tahun());
-
-        for (modelMahasiswa mhs : daftar) {
-            cMahasiswa.addItem(mhs);
+        DefaultComboBoxModel<modelMahasiswa> model = new DefaultComboBoxModel<>();
+        for (modelMahasiswa m : new modelMahasiswa().tampilsemua()) {
+            model.addElement(m);
         }
-
-        tJumlahBayar.setText("10000");
-    }
-
-    private void pilihMahasiswa(String nama) {
-        for (int i = 0; i < cMahasiswa.getItemCount(); i++) {
-            if (cMahasiswa.getItemAt(i).toString().trim().equalsIgnoreCase(nama.trim())) {
-                cMahasiswa.setSelectedIndex(i);
-                return;
-            }
-        }
-        // tidak ada di combo (sudah lunas), tambahkan sementara
-        modelMahasiswa mhs = new modelMahasiswa();
-        mhs.setNamaMahasiswa(nama);          // sesuaikan dengan setter di modelMahasiswa
-        cMahasiswa.addItem(mhs);
-        cMahasiswa.setSelectedItem(mhs);
+        cMahasiswa.setModel(model);
+        cMahasiswa.setSelectedItem(-1);
     }
 
     /**
@@ -592,48 +576,19 @@ public class PanelKas extends javax.swing.JPanel {
 
     private void btnBayarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBayarActionPerformed
         // TODO add your handling code here:
-        modelMahasiswa mahasiswa = (modelMahasiswa) cMahasiswa.getSelectedItem();
-
-        if (mahasiswa == null) {
-            JOptionPane.showMessageDialog(this, "Pilih mahasiswa terlebih dahulu!");
+        modelMahasiswa mhs = (modelMahasiswa) cMahasiswa.getSelectedItem();
+        if (mhs == null || tTanggal.getDate() == null) {
+            JOptionPane.showMessageDialog(this, "Pilih mahasiswa dan tanggal dulu");
             return;
         }
-
-        int jumlahBayar;
-
-        try {
-            jumlahBayar = Integer.parseInt(tJumlahBayar.getText());
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Jumlah pembayaran tidak valid!");
-            return;
-        }
-
-        modelPembayaranKas model = new modelPembayaranKas();
-
-        int totalBayar = model.getTotalBayar(
-                mahasiswa.getNim(),
-                bulan(),
-                tahun()
-        );
-
-        int tarif = model.getTarifKas();
-        int kekurangan = tarif - totalBayar;
-
-        if (jumlahBayar <= 0 || jumlahBayar > kekurangan) {
-            JOptionPane.showMessageDialog(this,
-                    "Pembayaran tidak boleh melebihi kekurangan Rp"
-                    + kekurangan);
-            return;
-        }
-
         String tanggal = new SimpleDateFormat("yyyy-MM-dd").format(tTanggal.getDate());
         modelPembayaranKas kas = new modelPembayaranKas(
                 UUID.randomUUID().toString(),
                 tanggal,
-                mahasiswa.getNim(),
-                Integer.parseInt(tJumlahBayar.getText()),
-                cStatus.getSelectedItem().toString(),
-                Session.idPengguna
+                mhs.getNim(), // nim
+                Integer.parseInt(tJumlahBayar.getText()), // jumlah
+                cStatus.getSelectedItem().toString(), // status
+                Session.idPengguna // id pengguna
         );
 
         boolean simpan = kas.tambah();
@@ -647,18 +602,7 @@ public class PanelKas extends javax.swing.JPanel {
 
     private void tPeriodePropertyChange(java.beans.PropertyChangeEvent evt) {//GEN-FIRST:event_tPeriodePropertyChange
         // TODO add your handling code here:
-        if ("calendar".equals(evt.getPropertyName())) {
-
-            refresh();
-            loadKartu();
-
-            String periode = new SimpleDateFormat(
-                    "MMMM yyyy",
-                    new java.util.Locale("id", "ID")
-            ).format(tPeriode.getCalendar().getTime());
-
-            lStatusPembayaran.setText("Status Pembayaran " + periode);
-        }
+        refresh();
     }//GEN-LAST:event_tPeriodePropertyChange
 
     private void tPembayaranKasMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tPembayaranKasMouseClicked
@@ -685,7 +629,6 @@ public class PanelKas extends javax.swing.JPanel {
             tTanggal.setDate(null);
         }
 
-        pilihMahasiswa(nama);
         tJumlahBayar.setText(jumlah);
         cMahasiswa.setSelectedItem(nama);
         cStatus.setSelectedItem(status);
@@ -693,73 +636,28 @@ public class PanelKas extends javax.swing.JPanel {
 
     private void bUbahActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_bUbahActionPerformed
         // TODO add your handling code here:
-        modelMahasiswa mahasiswa = (modelMahasiswa) cMahasiswa.getSelectedItem();
-
-        if (mahasiswa == null) {
-            JOptionPane.showMessageDialog(this, "Pilih mahasiswa terlebih dahulu!");
+        if (tID.getText().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Pilih data di tabel dulu");
             return;
         }
-
-        int jumlahBayar;
-
-        try {
-            jumlahBayar = Integer.parseInt(tJumlahBayar.getText());
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Jumlah pembayaran tidak valid!");
-            return;
-        }
-
-        modelPembayaranKas model = new modelPembayaranKas();
-
-        // Total pembayaran mahasiswa pada periode tersebut
-        int totalBayar = model.getTotalBayar(
-                mahasiswa.getNim(),
-                bulan(),
-                tahun()
+        modelMahasiswa mhs = (modelMahasiswa) cMahasiswa.getSelectedItem();
+        String tanggal = new SimpleDateFormat("yyyy-MM-dd").format(tTanggal.getDate());
+        modelPembayaranKas kas = new modelPembayaranKas(
+                tID.getText(),
+                tanggal,
+                mhs.getNim(),
+                Integer.parseInt(tJumlahBayar.getText()),
+                cStatus.getSelectedItem().toString(),
+                Session.idPengguna
         );
 
-        // Ambil nominal pembayaran lama yang sedang diedit
-        int baris = tPembayaranKas.getSelectedRow();
-
-        if (baris == -1) {
-            JOptionPane.showMessageDialog(this,
-                    "Pilih data pembayaran yang ingin diubah!");
-            return;
+        boolean ubah = kas.ubah();
+        if (ubah == true) {
+            JOptionPane.showMessageDialog(null, "Data Berhasil Diubah");
+        } else {
+            JOptionPane.showMessageDialog(null, "Data Gagal Diubah");
         }
-
-        int pembayaranLama = Integer.parseInt(
-                tPembayaranKas.getValueAt(baris, 3).toString()
-        );
-
-        // Keluarkan pembayaran lama dari total
-        int totalSelainDataLama = totalBayar - pembayaranLama;
-
-        int tarif = model.getTarifKas();
-        int kekurangan = tarif - totalSelainDataLama;
-
-        if (jumlahBayar <= 0 || jumlahBayar > kekurangan) {
-            JOptionPane.showMessageDialog(this,
-                    "Pembayaran melebihi kekurangan Rp" + kekurangan);
-            return;
-        }
-
-//        String tanggal = new SimpleDateFormat("yyyy-MM-dd").format(tTanggal.getDate());
-//        modelPembayaranKas kas = new modelPembayaranKas(
-//                tanggal,
-//                mahasiswa.getNim(),
-//                Integer.parseInt(tJumlahBayar.getText()),
-//                cStatus.getSelectedItem().toString(),
-//                Session.idPengguna,
-//                tID.getText()
-//        );
-//
-//        boolean ubah = kas.ubah();
-//        if (ubah == true) {
-//            JOptionPane.showMessageDialog(null, "Data Berhasil Diubah");
-//        } else {
-//            JOptionPane.showMessageDialog(null, "Data Gagal Diubah");
-//        }
-//        refresh();
+        refresh();
     }//GEN-LAST:event_bUbahActionPerformed
 
     private void bHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_bHapusActionPerformed
@@ -785,27 +683,6 @@ public class PanelKas extends javax.swing.JPanel {
 
     private void cMahasiswaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cMahasiswaActionPerformed
         // TODO add your handling code here:
-        modelMahasiswa mahasiswa
-                = (modelMahasiswa) cMahasiswa.getSelectedItem();
-
-        if (mahasiswa == null) {
-            return;
-        }
-
-        modelPembayaranKas model = new modelPembayaranKas();
-
-        int totalBayar = model.getTotalBayar(
-                mahasiswa.getNim(),
-                bulan(),
-                tahun()
-        );
-
-        int tarif = model.getTarifKas();
-        int kekurangan = tarif - totalBayar;
-
-        tJumlahBayar.setText(String.valueOf(kekurangan));
-
-        tJumlahBayar.setText(String.valueOf(kekurangan));
     }//GEN-LAST:event_cMahasiswaActionPerformed
 
     private void btnCetakActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCetakActionPerformed
