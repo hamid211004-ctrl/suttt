@@ -678,7 +678,7 @@ public class PanelKas extends javax.swing.JPanel {
         } else {
             JOptionPane.showMessageDialog(null, "Data Gagal Dihapus");
         }
-        loadTable();
+        refresh();
     }//GEN-LAST:event_bHapusActionPerformed
 
     private void cMahasiswaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cMahasiswaActionPerformed
