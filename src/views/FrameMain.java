@@ -44,7 +44,7 @@ public class FrameMain extends javax.swing.JFrame {
                 btnPengeluaran.setVisible(false);
             }
         }
-        lblUsername.setText(Session.username);
+        lblUsername.setText(Session.namaPengguna);
         lblRole.setText(Session.role);
         lblProfil.setText(Session.namaPengguna.substring(0, 1).toUpperCase());
     }
