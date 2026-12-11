@@ -146,9 +146,6 @@ public class modelPembayaranKas {
 
             int hasil = ps.executeUpdate();
 
-            System.out.println("ID Pembayaran: " + idPembayaran);
-            System.out.println("Jumlah data yang diubah: " + hasil);
-
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             e.printStackTrace();

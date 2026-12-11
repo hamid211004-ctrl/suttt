@@ -24,6 +24,7 @@ import models.modelPembayaranKas;
 public class PanelKas extends javax.swing.JPanel {
 
     private boolean siap = false;
+    private List<modelMahasiswa> daftarMahasiswa;
 
     /**
      * Creates new form PanelKelas
@@ -32,7 +33,7 @@ public class PanelKas extends javax.swing.JPanel {
         initComponents();
 
         refresh();
-//            loadKartu();
+
         siap = true;
 
         String periode = new SimpleDateFormat("MMMM yyyy", new java.util.Locale("id", "ID"))
@@ -54,7 +55,7 @@ public class PanelKas extends javax.swing.JPanel {
 
     void refresh() {
         loadTable();
-        loadComboMahasiswa();
+        isiComboMahasiswa();
         loadKartu();
     }
 
@@ -69,7 +70,7 @@ public class PanelKas extends javax.swing.JPanel {
 
         int bulan = tPeriode.getMonthChooser().getMonth() + 1;
         int tahun = tPeriode.getYearChooser().getYear();
-        
+
         modelPembayaranKas kas = new modelPembayaranKas();
         List<modelPembayaranKas> daftar = kas.tampilsemua(bulan(), tahun());
 
@@ -97,13 +98,12 @@ public class PanelKas extends javax.swing.JPanel {
         lTunggakan.setText(rupiah(m.getTunggakan()));
     }
 
-    private void loadComboMahasiswa() {
-        DefaultComboBoxModel<modelMahasiswa> model = new DefaultComboBoxModel<>();
-        for (modelMahasiswa m : new modelMahasiswa().tampilsemua()) {
-            model.addElement(m);
+    private void isiComboMahasiswa() {
+        daftarMahasiswa = new modelMahasiswa().getDaftarMahasiswa();
+        cMahasiswa.removeAllItems();
+        for (modelMahasiswa k : daftarMahasiswa) {
+            cMahasiswa.addItem(k.getNamaMahasiswa());
         }
-        cMahasiswa.setModel(model);
-        cMahasiswa.setSelectedItem(-1);
     }
 
     /**
@@ -576,16 +576,18 @@ public class PanelKas extends javax.swing.JPanel {
 
     private void btnBayarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBayarActionPerformed
         // TODO add your handling code here:
-        modelMahasiswa mhs = (modelMahasiswa) cMahasiswa.getSelectedItem();
-        if (mhs == null || tTanggal.getDate() == null) {
+        int i = cMahasiswa.getSelectedIndex();
+        if (i < 0 || tTanggal.getDate() == null) {
             JOptionPane.showMessageDialog(this, "Pilih mahasiswa dan tanggal dulu");
             return;
         }
+        
+        modelMahasiswa mhs = daftarMahasiswa.get(i);
         String tanggal = new SimpleDateFormat("yyyy-MM-dd").format(tTanggal.getDate());
         modelPembayaranKas kas = new modelPembayaranKas(
                 UUID.randomUUID().toString(),
                 tanggal,
-                mhs.getNim(), // nim
+                mhs.getNim(),
                 Integer.parseInt(tJumlahBayar.getText()), // jumlah
                 cStatus.getSelectedItem().toString(), // status
                 Session.idPengguna // id pengguna
@@ -636,11 +638,14 @@ public class PanelKas extends javax.swing.JPanel {
 
     private void bUbahActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_bUbahActionPerformed
         // TODO add your handling code here:
-        if (tID.getText().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Pilih data di tabel dulu");
+        int i = cMahasiswa.getSelectedIndex();
+        if (i < 0 || tTanggal.getDate() == null) {
+            JOptionPane.showMessageDialog(this, "Pilih mahasiswa dan tanggal dulu");
             return;
         }
-        modelMahasiswa mhs = (modelMahasiswa) cMahasiswa.getSelectedItem();
+        
+        modelMahasiswa mhs = daftarMahasiswa.get(i);
+        
         String tanggal = new SimpleDateFormat("yyyy-MM-dd").format(tTanggal.getDate());
         modelPembayaranKas kas = new modelPembayaranKas(
                 tID.getText(),
@@ -702,7 +707,7 @@ public class PanelKas extends javax.swing.JPanel {
     private javax.swing.JButton bUbah;
     private javax.swing.JButton btnBayar;
     private javax.swing.JButton btnCetak;
-    private javax.swing.JComboBox<modelMahasiswa> cMahasiswa;
+    private javax.swing.JComboBox<String> cMahasiswa;
     private javax.swing.JComboBox<String> cStatus;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel11;

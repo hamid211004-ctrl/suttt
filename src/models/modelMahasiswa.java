@@ -43,9 +43,9 @@ public class modelMahasiswa {
     public void setNamaMahasiswa(String namaMahasiswa) {
         this.namaMahasiswa = namaMahasiswa;
     }
-    
+
     @Override
-    public String toString(){
+    public String toString() {
         return namaMahasiswa;
     }
 
@@ -153,28 +153,21 @@ public class modelMahasiswa {
         }
         return daftar;
     }
-    
-    public List<modelMahasiswa> itemCombo(java.sql.Date awal, java.sql.Date akhir) {
-        List<modelMahasiswa> daftar = new ArrayList<>();
-        String sql = "SELECT m.nim, m.nama, COALESCE(SUM(p.jumlah_bayar), 0) AS total "
-                + "FROM mahasiswa m "
-                + "LEFT JOIN pembayaran_kas p ON p.nim = m.nim "
-                + "AND p.tanggal >= ? AND p.tanggal < ? "
-                + "GROUP BY m.nim, m.nama ORDER BY m.nama";
 
-        try (Connection conn = koneksi.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setDate(1, awal);
-            ps.setDate(2, akhir);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    int total = rs.getInt("total");
-                    String status = total >= 10000 ? "Lunas" : (total > 0 ? "Cicil" : "Belum bayar");
-                    daftar.add(new modelMahasiswa(rs.getString("nim"),
-                            rs.getString("nama") + " - " + status));
-                }
+    public List<modelMahasiswa> getDaftarMahasiswa() {
+        List<modelMahasiswa> daftar = new ArrayList<>();
+        String sql = "SELECT nim, nama "
+                + "FROM mahasiswa ORDER BY nama ASC";
+        try (
+                Connection conn = koneksi.getConnection(); PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                modelMahasiswa g = new modelMahasiswa();
+                g.setNim(rs.getString("nim"));
+                g.setNamaMahasiswa(rs.getString("nama"));
+                daftar.add(g);
             }
         } catch (SQLException e) {
-            System.out.println("Gagal memuat combo: " + e.getMessage());
+            e.printStackTrace();
         }
         return daftar;
     }
